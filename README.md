@@ -10,12 +10,7 @@ Aplicación móvil en Flutter conectada a Firebase Authentication y a la API RES
    ```
    > `lib/firebase_options.dart`, `google-services.json` y `GoogleService-Info.plist` están protegidos en `.gitignore` y **no** deben subirse al repositorio.
 
-2. Coloca tu animación Rive del osito en:
-   ```text
-   assets/animated_login_character.riv
-   ```
-
-3. Instala dependencias y ejecuta en emulador Android o dispositivo físico:
+2. Instala dependencias y ejecuta en emulador Android o dispositivo físico:
    ```bash
    flutter pub get
    flutter run
