@@ -1,7 +1,9 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/auth_provider.dart';
 import 'products_screen.dart';
+import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -11,19 +13,14 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static const String _genericAuthError =
-      'Credenciales inválidas. Verifica tu correo y contraseña.';
-
   final TextEditingController _emailCtrl = TextEditingController();
   final TextEditingController _passCtrl = TextEditingController();
 
   bool _obscurePassword = true;
-  bool _isLoading = false;
   String? _globalError;
 
   void _showGlobalError(String message) {
     setState(() {
-      _isLoading = false;
       _globalError = message;
     });
 
@@ -55,30 +52,77 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     setState(() {
-      _isLoading = true;
       _globalError = null;
     });
 
-    try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: email,
-        password: pass,
-      );
+    final authProvider = context.read<AuthProvider>();
+    final success = await authProvider.login(email: email, password: pass);
 
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
+    if (!mounted) return;
 
+    if (success) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const ProductsScreen()),
       );
-    } on FirebaseAuthException {
-      _showGlobalError(_genericAuthError);
-    } catch (_) {
-      _showGlobalError(_genericAuthError);
+    } else {
+      _showGlobalError(
+        authProvider.errorMessage ?? AuthProvider.genericLoginError,
+      );
     }
+  }
+
+  Future<void> _onForgotPassword() async {
+    final resetCtrl = TextEditingController(text: _emailCtrl.text.trim());
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Recuperar contraseña'),
+        content: TextField(
+          controller: resetCtrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Correo electrónico',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Enviar enlace'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final email = resetCtrl.text.trim();
+    if (email.isEmpty) {
+      _showGlobalError('Ingresa un correo electrónico para recuperar tu acceso.');
+      return;
+    }
+
+    final authProvider = context.read<AuthProvider>();
+    final sent = await authProvider.resetPassword(email);
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            sent
+                ? 'Se envió un correo de recuperación si la cuenta existe.'
+                : (authProvider.errorMessage ??
+                      'No fue posible enviar el correo.'),
+          ),
+        ),
+      );
   }
 
   @override
@@ -91,6 +135,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isLoading = context.watch<AuthProvider>().isLoading;
 
     return Scaffold(
       backgroundColor: const Color(0xFFD6E2EA),
@@ -194,15 +239,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Recuperación de contraseña disponible en el siguiente avance.',
-                                  ),
-                                ),
-                              );
-                            },
+                            onPressed: isLoading ? null : _onForgotPassword,
                             child: const Text('Forgot password?'),
                           ),
                         ),
@@ -210,14 +247,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         SizedBox(
                           height: 50,
                           child: FilledButton(
-                            onPressed: _isLoading ? null : _onLogin,
+                            onPressed: isLoading ? null : _onLogin,
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.pinkAccent,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: _isLoading
+                            child: isLoading
                                 ? const SizedBox(
                                     height: 24,
                                     width: 24,
@@ -241,15 +278,17 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             const Text('¿No tienes cuenta?'),
                             TextButton(
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Pantalla de registro disponible en el siguiente avance.',
-                                    ),
-                                  ),
-                                );
-                              },
+                              onPressed: isLoading
+                                  ? null
+                                  : () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const RegisterScreen(),
+                                        ),
+                                      );
+                                    },
                               child: const Text('Sign up'),
                             ),
                           ],

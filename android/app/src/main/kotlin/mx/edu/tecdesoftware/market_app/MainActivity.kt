@@ -1,5 +1,6 @@
 package mx.edu.tecdesoftware.market_app
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FlutterFragmentActivity es requerida por flutter_stripe para presentar el PaymentSheet nativo.
+class MainActivity : FlutterFragmentActivity()
